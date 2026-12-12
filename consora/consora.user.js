@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.0
+// @version      0.35.1
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -34,7 +34,7 @@
 'use strict';
 
 /* Consora — shared helpers */
-const VERSION = '0.35.0';
+const VERSION = '0.35.1';
 const PREFIX = 'consora_';
 const HOST_ID = 'consora-host';
 const BOARD_ID = 'consora-board'; // the board, on any page; its own element, so it never clashes with the console's
@@ -321,14 +321,15 @@ function logTask(task, text) {
   task.log.push({ t: now(), text: clip(redact(text), 300) });
   if (task.log.length > 200) task.log.splice(0, task.log.length - 200);
 }
-// The page as it was before each step of a task (what 导出完整记录 puts in its file): one key per
-// page, kept for the last few tasks (设置: keepPages). Never sent anywhere by the script.
+// Where the task was before each step (what 导出完整记录 puts in its file): one key per page, kept
+// for the last few tasks (设置: keepPages). Only the address: no page text, no title, nothing typed
+// (0.35.1; before, the whole page was kept, and scrubPages takes it out). Never sent anywhere.
 const PAGES_MAX = 40;
 function pageKey(id, n) { return taskKey(id) + '_pg' + n; }
 function dropPages(id) {
   for (let n = 0; n < PAGES_MAX; n += 1) Store.del(pageKey(id, n));
 }
-// rec: { what, url, title, obs }. The task counts its pages (task.pages); the caller saves the task.
+// rec: { what, url }. The task counts its pages (task.pages); the caller saves the task.
 function notePage(task, rec) {
   const keep = clampInt(getSettings().keepPages, 0, 50, 10);
   const n = task.pages || 0;
@@ -341,6 +342,17 @@ function notePage(task, rec) {
   }
   Store.set(pageKey(task.id, n), Object.assign({ t: now(), step: task.steps || 0 }, rec));
   task.pages = n + 1;
+}
+// Pages kept before 0.35.1 had the page's text and title: taken out once, the addresses stay.
+function scrubPages() {
+  if (Store.get('pagesScrubbed', false)) return;
+  for (const id of Store.get('paged', []) || []) {
+    for (let n = 0; n < PAGES_MAX; n += 1) {
+      const p = Store.get(pageKey(id, n), null);
+      if (p && (p.obs != null || p.title != null)) Store.set(pageKey(id, n), { t: p.t, step: p.step, what: p.what, url: p.url });
+    }
+  }
+  Store.set('pagesScrubbed', true);
 }
 function loadPages(task) {
   const out = [];
@@ -2034,16 +2046,11 @@ function closeSoon() {
   setTimeout(() => { try { window.close(); } catch (e) { /* ignore */ } }, TIMING.closeDelay);
 }
 
-// The page as it is now, kept with the task for 导出完整记录: its address, title, what can be pressed
-// or filled, its text (more of it than the AI is given). A page the same as the last one kept is
-// not kept again; a page on a site you said no to is not kept at all.
+// Where the task is now, kept with the task for 导出完整记录: the address only (no page text, title
+// or anything typed: 诊断 keeps none of it). A page on a site you said no to is not kept at all.
 function keepPage(task, rt, what) {
   if (offSite(task) || !document.body) return;
-  let obs = '';
-  try { obs = buildSnapshot(document, Overlay.text(), 12000).obs; } catch (e) { return; }
-  const last = task.pages ? Store.get(pageKey(task.id, task.pages - 1), null) : null;
-  if (last && last.obs === obs) return;
-  notePage(task, { what: clip(what, 80), url: redact(location.href), title: clip(redact(document.title || ''), 120), obs });
+  notePage(task, { what: clip(what, 80), url: redact(location.href) });
 }
 
 // The board goes with the task. how.closeNow: × on the board closes the tab itself; otherwise the
@@ -2821,7 +2828,7 @@ function stepPath(v) {
   return p.startsWith('/') ? p : '/' + p;
 }
 const stepName = (s) => s.label || s.hint || '?';
-const btnName = (c) => c.label || (c.hint ? '图标按钮（线索：' + c.hint + '）' : '?');
+const btnName = (c) => (c.label ? c.label + (c.match === 'start' ? '…' : '') : '') || (c.hint ? '图标按钮（线索：' + c.hint + '）' : '?');
 
 // ---- waits: a parameter of the step that does something -----------------------------------------
 // { sec }: that many seconds. { still, quiet }: until the page has not changed for quiet seconds, at
@@ -2996,6 +3003,7 @@ function checkCond(c, n) {
     const cond = { kind, label: strOf(c.label, 80), hint: strOf(c.hint, 80), path: stepPath(c.path) };
     if (!cond.label && !cond.hint) return { why: n + (BOX_CONDS.has(kind) ? '没写勾选框旁边的字' : '没写按钮上的字') };
     if (cond.label) cond.hint = '';
+    if (cond.label && c.match === 'start') cond.match = 'start';
     const el = strOf(c.el, 40);
     if (el) cond.el = el;
     if (Number.isInteger(c.nth) && c.nth > 0 && c.nth <= 50) cond.nth = c.nth;
@@ -3540,6 +3548,7 @@ function sameTarget(el, step, loose) {
   } else if (FIELD_KIND_RE.test(d.kind) !== (step.op === 'type')) {
     return false;
   }
+  if (step.label && step.match === 'start') return normText(d.label).startsWith(normText(step.label));
   if (step.label) return loose ? normText(d.label).includes(normText(step.label)) : normText(d.label) === normText(step.label);
   return !d.label && !!step.hint && d.hint === step.hint;
 }
@@ -3550,10 +3559,12 @@ function findTarget(els, step) {
     els.forEach((el, i) => { if (sameTarget(el, step, loose)) same.push(i + 1); });
     return same.length ? same[Math.min(step.nth || 0, same.length - 1)] : 0;
   };
+  // 开头是 (match: 'start'): the words the button starts with, whatever comes after (「已签到」 → 「已签到 3 天」).
+  if (step.match === 'start') return pick(false);
   // Written by hand: the button may say a little more than what you wrote (「签到」 → 「每日签到」).
   return pick(false) || (!step.kind && step.label ? pick(true) : 0);
 }
-const findBtn = (els, c) => findTarget(els, { op: 'click', label: c.label, hint: c.hint, kind: c.el, path: c.path, nth: c.nth });
+const findBtn = (els, c) => findTarget(els, { op: 'click', label: c.label, hint: c.hint, kind: c.el, path: c.path, nth: c.nth, match: c.match });
 // The button taken for the one written, when it says more than what was written (「签到」 → 「每日签到」).
 function tookFor(el, c) {
   const l = elLabel(el);
@@ -5199,6 +5210,7 @@ function stepsParam(description) {
       description: 'has_text=页面上有这段字，no_text=页面上没有这段字，button_there=这个按钮在，button_gone=这个按钮不在，button_enabled=这个按钮在、能点，button_disabled=这个按钮在、不能点（被网页禁用），box_checked=这个勾选框（或单选框）勾着，box_unchecked=它没勾（label 写框旁边的字），more/same/less=label 这个数比 vs 那次读的多/没变/少' },
     text: { type: 'string', description: 'has_text、no_text：页面上原样的一段字；程序照你写的找，一个字不改，所以每天会变的数不要带上（页面上是「签到已得100」就写「签到已得」）' },
     label: { type: 'string', description: 'button_…：按钮上的字；more、same、less：数前面的字，比如「余额」' },
+    match: { type: 'string', enum: ['start'], description: 'button_…、box_…：start=按钮上的字开头是 label 就算（后面跟着每天会变的字也算，比如 label 写「已签到」，页面上是「已签到 3 天」）；不写就是按钮上的字和 label 一样' },
     hint: { type: 'string', description: 'button_…：按钮上没有字（图标按钮）时，它的线索' },
     page: { type: 'string', description: 'button_…：按钮在哪一页，写路径，比如 /checkin/；写了就只在那一页看（不在那一页时不算按钮不在）' },
     vs: { type: 'string', description: 'more、same、less：跟哪次读的数比，写那一步读数的 read_as' },
@@ -7266,8 +7278,8 @@ function renderTask(id) {
   if (open) {
     card.appendChild(h('ol', { class: 'log' }, (task.log || []).map((l) => h('li', null, h('time', { text: fmtWhen(l.t) }), ' ', l.text))));
     if (FINAL.has(st)) {
-      card.appendChild(h('div', { class: 'hint', text: '一个文件：这次的目标、流程、每一步做了什么和结果' + (task.pages ? '，还有每一步之前页面的样子（' + task.pages + ' 页：网址、标题、能点能填的东西、页面文字）'
-        : '（这次没留页面：设置里关了，或者已经清掉）') + '。出了问题把它发给帮你看的人就够了；里面有网页上的字，发之前先看一眼。没有 API key、授权和别的设置。' }));
+      card.appendChild(h('div', { class: 'hint', text: '一个文件：这次的目标、流程、每一步做了什么和结果' + (task.pages ? '，还有每一步之前在哪一页（' + task.pages + ' 个网址，不带页面文字）'
+        : '（这次没留页面：设置里关了，或者已经清掉）') + '。出了问题把它发给帮你看的人就够了；日志里可能有弹出提示这类网页上的字，发之前先看一眼。没有 API key、授权和别的设置。' }));
     }
   }
   return card;
@@ -7297,7 +7309,7 @@ function runFileText(task) {
     route: r ? { name: r.name, startWait: r.startWait || null, onStuck: r.onStuck, resultBy: r.byMe ? 'me' : 'check', steps: r.steps, words: (r.steps || []).map((x) => stepText(x, false, r.steps)), stoppedAt: r.pos, handedToAiAt: r.aiAt != null ? r.aiAt + 1 : undefined, handedToAiWhy: r.aiWhy || undefined } : null,
     log: (task.log || []).map((l) => ({ at: localStamp(l.t), text: l.text })),
     did,
-    pages: loadPages(task).map((p) => ({ at: localStamp(p.t), when: p.what, url: p.url, title: p.title, page: p.obs })),
+    pages: loadPages(task).map((p) => ({ at: localStamp(p.t), when: p.what, url: p.url })),
   }), null, 2);
 }
 
@@ -7350,7 +7362,7 @@ function condFromAi(y) {
   const x = y && typeof y === 'object' ? y : {};
   if (NUM_CMP[x.if]) return { kind: 'num', label: x.label, vs: x.vs, cmp: x.if };
   const kind = AI_COND[x.if] || '';
-  return kind === 'text' || kind === 'notext' ? { kind, text: x.text } : { kind, label: x.label, hint: x.hint, path: x.page };
+  return kind === 'text' || kind === 'notext' ? { kind, text: x.text } : { kind, label: x.label, hint: x.hint, path: x.page, match: x.match };
 }
 // Steps the console AI wrote, checked like any other; one the same as a step of the route keeps what
 // was recorded on a run about which element it is (its kind, which look-alike, its page). How long
@@ -8008,7 +8020,7 @@ const LIMIT_CARDS = [
   ['console', '控制台 AI', [['orchRounds', '控制台 AI 一次最多来回几轮', '默认 30。到了就停在那里，你再说一句它接着做。'],
     ['toolChars', '给控制台 AI 的每个结果最多几个字', '默认 6000。任务结果、看到的页面比这长的，后面的它看不到。'], ['routeLines', '照流程做的任务记录给控制台 AI 最后几行', '默认 40。']]],
   ['task', '任务', [['dailyCap', '每天最多调用 AI 次数（0 = 不限）'], ['startSec', '新标签多少秒没接手任务算失败', '默认 90。'], ['closeTab', '任务结束后关掉它的标签页'],
-    ['keepPages', '留着最近几个任务每一步看到的页面（0 = 不留）', '默认 10。只存在你这台设备上，任务日志下面的「导出完整记录」会带上它们。']]],
+    ['keepPages', '留着最近几个任务每一步在哪一页（0 = 不留）', '默认 10。只记网址，不记页面文字；只存在你这台设备上，任务日志下面的「导出完整记录」会带上它们。']]],
 ];
 const PROMPT_CARDS = [['notes', '控制台 AI 的提示词', '给跟你对话、派任务、改流程的那个 AI。0.13 以前叫「通用备忘」。程序自己的说明只讲它能做什么和你定的规矩，两边说法不一样时照这里的。', 'console'],
   ['agentNotes', '执行 AI 的提示词', '给在网页上动手的那个 AI，每一步都带着。', 'agent']];
@@ -9129,6 +9141,8 @@ function copySite(d) {
 const EDIT_OPS = STEP_OPS.map((op) => [op, OP_TEXT[op]]);
 const COND_OPTS = [['text', '页面上有'], ['notext', '页面上没有'], ['button', '按钮在'], ['nobutton', '按钮不在'], ['enabled', '按钮能点'], ['disabled', '按钮不能点'], ['checked', '勾选框勾着'], ['unchecked', '勾选框没勾'],
   ['more', '数比读的多'], ['same', '数比读的没变'], ['less', '数比读的少']];
+// How a button's words are matched: the same words, or words it starts with (开头是).
+const MATCH_OPTS = [['same', '字是'], ['start', '开头是']];
 const SRC_OPTS = [['after', '某段字后面的数'], ['before', '某段字前面的数'], ['between', '两段字之间的数'], ['popup', '动手后弹出的提示'], ['today', '日历上今天那一格'], ['column', '记录表某一列的数'], ['diff', '两次读数的差']];
 const RESULT_OPTS = RESULTS.map((r) => [r, RESULT_TEXT[r]]);
 const WAIT_OPTS = [['none', '不等'], ['sec', '等几秒'], ['still', '等到页面不再变']];
@@ -9148,7 +9162,7 @@ function waitOfDraft(d, op) {
 }
 function draftRule(r) {
   const c = (r && r.if) || {};
-  return { orig: c, kind: c.kind === 'num' ? c.cmp : c.kind || 'text', text: c.text || '', label: c.label || '', vs: c.vs || BEFORE_NAME, then: (r && r.then) || 'success',
+  return { orig: c, kind: c.kind === 'num' ? c.cmp : c.kind || 'text', text: c.text || '', label: c.label || '', match: c.match === 'start' ? 'start' : 'same', vs: c.vs || BEFORE_NAME, then: (r && r.then) || 'success',
     after: (r && r.after) || afterDefault((r && r.then) || 'success'), to: r && typeof r.to === 'string' ? r.to : '' };
 }
 // What a branch goes on with when it is first chosen: a result, 只做后面的取奖励; 往下走, the next step.
@@ -9228,6 +9242,7 @@ function stepOfDraft(s, base) {
       else if (r.kind === 'text' || r.kind === 'notext') c = { kind: r.kind, text: r.text };
       else {
         c = { kind: r.kind, label: r.label };
+        if (r.match === 'start') c.match = 'start';
         const oc = r.orig || {};
         if (BTN_CONDS.has(oc.kind) && normText(oc.label) === normText(r.label)) Object.assign(c, { hint: oc.hint, path: oc.path, el: oc.el, nth: oc.nth });
       }
@@ -9368,8 +9383,8 @@ function checkEditor(s, sync) {
   const rows = s.rules.map((r, k) => {
     const inputs = [];
     if (r.kind === 'text' || r.kind === 'notext') inputs.push(edInput(r, 'text', { placeholder: '页面上原样的字，比如：签到已得', 'aria-label': '页面上的字', maxlength: '60' }, sync));
-    else if (BOX_CONDS.has(r.kind)) inputs.push(edInput(r, 'label', { placeholder: '框旁边的字，比如：Wind代码', 'aria-label': '框旁边的字' }, sync));
-    else if (BTN_CONDS.has(r.kind)) inputs.push(edInput(r, 'label', { placeholder: '按钮上的字，比如：签到', 'aria-label': '按钮上的字' }, sync));
+    else if (BOX_CONDS.has(r.kind)) inputs.push(edSelect(r, 'match', MATCH_OPTS, '怎么对字', sync), edInput(r, 'label', { placeholder: '框旁边的字，比如：Wind代码', 'aria-label': '框旁边的字' }, sync));
+    else if (BTN_CONDS.has(r.kind)) inputs.push(edSelect(r, 'match', MATCH_OPTS, '怎么对字', sync), edInput(r, 'label', { placeholder: '按钮上的字，比如：签到', 'aria-label': '按钮上的字' }, sync));
     else {
       inputs.push(edInput(r, 'label', { placeholder: '哪个数（数前面的字），比如：余额', 'aria-label': '哪个数' }, sync),
         edInput(r, 'vs', { placeholder: '跟哪次读的比（记成的名字）', 'aria-label': '跟哪次读的比' }, sync));
@@ -9385,7 +9400,7 @@ function checkEditor(s, sync) {
     h('span', { class: 'hint', text: '从上往下看，第一条满足的就是结果，流程照这一条写的接着做。出了结果后「往下走」的话，后面的判断再出结果，就换成后面的。「去后面的某一步」只能选这个判断后面的步骤，中间的不做，之后照常往下走；它记的是那一步本身，前面加了、删了步骤，编号会自己跟着变，那一步被删掉的话要回来重选。' }),
     rows,
     acts([['add', '加一条', () => {
-      s.rules.push({ orig: null, kind: 'text', text: '', label: '', vs: BEFORE_NAME, then: 'success', after: 'reward', to: '' });
+      s.rules.push({ orig: null, kind: 'text', text: '', label: '', match: 'same', vs: BEFORE_NAME, then: 'success', after: 'reward', to: '' });
       edited();
     }]]),
     h('div', { class: 'rule' }, h('span', { class: 'flabel', text: '都不满足时' }),
@@ -9660,6 +9675,7 @@ async function boot(hashClaim) {
   const s = getSettings();
   if (irisHome() || (s.consoleUrl && consoleKey(location.href) === s.consoleUrl)) {
     await domReady();
+    scrubPages();
     startConsole();
     return;
   }
