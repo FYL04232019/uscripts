@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.1
+// @version      0.35.2
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -6941,6 +6941,11 @@ const CONSOLE_CSS = `
   .side:has(.side-foot) .side-body { padding-bottom: calc(var(--s3) + var(--h-field) + var(--s3) + var(--s3) + max(env(safe-area-inset-bottom, 0px), calc(var(--iris-bottom) / var(--z)))); }
   .picks { display: flex; flex-direction: column; padding: var(--s1) var(--s3); background: var(--card); border-radius: var(--r-card); }
   .picks + .picks { margin-top: var(--s2); }
+  /* A box with its one button inside at the end (Material 3's trailing icon): the button where the
+     buttons above and below it end, the words kept clear of it. */
+  .trail { position: relative; }
+  .trail .field { padding-right: calc(var(--h-icon) + var(--s2)); }
+  .trail .btn.iconbtn { position: absolute; right: 0; top: calc((var(--h-field) - var(--h-icon)) / 2); }
   .pick { display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: var(--s1) 0; cursor: pointer; }
   .pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .pick-name { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); word-break: break-word; }
@@ -8226,7 +8231,7 @@ function discardProvider(p) {
   const st = UI.settings;
   const was = getSettings().providers.find((x) => x.id === p.id);
   if (!was) st.prov.list = st.prov.list.filter((x) => x !== p);
-  else Object.assign(p, was, { models: [...was.models], keyIn: '', got: null, err: '', changed: false });
+  else Object.assign(p, was, { models: [...was.models], keyIn: '', got: null, fetch: null, err: '', changed: false });
 }
 function providersProblem(list) {
   if (!list.length) return '至少要有一个服务商';
@@ -8305,30 +8310,46 @@ function renderProviderCard(p, inUse) {
   const name = h('input', { class: 'field', value: p.name, autocomplete: 'off', 'aria-label': '名称', oninput: (e) => { p.name = e.target.value; title.textContent = normText(p.name) || '新服务商'; } });
   const base = h('input', { class: 'field', value: p.base, inputmode: 'url', autocomplete: 'off', spellcheck: 'false', 'aria-label': '接口地址', oninput: (e) => { p.base = e.target.value; } });
   const key = h('input', { class: 'field', type: 'password', autocomplete: 'off', value: p.keyIn, 'aria-label': 'API key',
-    placeholder: p.key ? '已设置（留空不改）' : '粘贴这家的 API key', oninput: (e) => { p.keyIn = e.target.value; } });
-  // 模型: the names kept for 选择模型. 获取 (↻) asks the interface (the key typed here, or the one set);
-  // tick what to keep. A name can be written by hand too (＋).
+    placeholder: p.key ? '已设置（留空不改）' : '粘贴这家的 API key', oninput: (e) => { p.keyIn = e.target.value; drawTip(); } });
+  // 模型: the names kept for 选择模型. 获取 (⟳, beside 保存) asks the interface (the key typed here, or
+  // the one set); it asks by itself once when the card opens with a key. Tick what to keep. A name can
+  // be written by hand too (＋ in its box). How the asking went: one grey line in the block.
   const list = h('div', { class: 'picks' });
+  const tip = h('div', { class: 'muted' });
+  const hasKey = () => !!(p.keyIn.trim() || p.key);
+  const drawTip = () => {
+    const t = p.fetch === 'busy' ? '获取中…' : p.fetch === 'none' ? '无模型' : p.fetch ? '获取失败（' + p.fetch.why + '）' : hasKey() ? '' : '需要 API key';
+    tip.textContent = t;
+    tip.hidden = !t;
+  };
   const drawModels = () => {
     const all = [...new Set([...p.models, ...(p.got || [])])];
-    list.replaceChildren(...(all.length ? all.map((m) => {
+    list.replaceChildren(...all.map((m) => {
       const box = h('input', { type: 'checkbox', onchange: () => {
         p.models = box.checked ? [...p.models, m] : p.models.filter((x) => x !== m);
       } });
       box.checked = p.models.includes(m);
       return h('label', { class: 'check' }, box, h('span', { text: m }));
-    }) : [h('div', { class: 'muted', text: '还没有。点刷新从接口要，或者在下面手填。' })]));
+    }));
+    list.hidden = !all.length;
+    drawTip();
   };
-  drawModels();
-  const why = h('div', { class: 'note bad', hidden: true });
-  const getBtn = actBtn('refresh', '获取模型列表', () => {
-    why.hidden = true;
-    getBtn.disabled = true;
-    AI.models({ apiBase: cleanBase(p.base), apiKey: p.keyIn.trim() || p.key }).then((ids) => { p.got = ids; drawModels(); }, (e) => {
-      why.textContent = '要不到模型列表：' + e.message;
-      why.hidden = false;
-    }).then(() => { getBtn.disabled = false; });
-  });
+  const getBtn = actBtn('refresh', '获取模型列表', () => fetchModels());
+  // The card can be drawn again while it asks: the answer goes to the one shown last.
+  p.redraw = () => { drawModels(); getBtn.disabled = p.fetch === 'busy'; };
+  const fetchModels = () => {
+    if (p.fetch === 'busy') return;
+    if (!hasKey()) { p.fetch = null; p.redraw(); return; }
+    p.fetch = 'busy';
+    p.redraw();
+    AI.models({ apiBase: cleanBase(p.base), apiKey: p.keyIn.trim() || p.key }).then((ids) => { p.got = ids; p.fetch = null; }, (e) => {
+      const why = String(e.message || '');
+      const code = /接口返回 (\d+)/.exec(why);
+      p.fetch = /没给模型列表/.test(why) ? 'none' : { why: code ? code[1] : /超时/.test(why) ? '超时' : /油猴没允许/.test(why) ? '油猴未允许连接' : /https/.test(why) ? '地址要 https' : '连不上' };
+    }).then(() => { p.redraw(); });
+  };
+  p.redraw();
+  if (!p.got && !p.fetch && hasKey()) fetchModels();
   const hand = h('input', { class: 'field', autocomplete: 'off', spellcheck: 'false', placeholder: '手填模型名', 'aria-label': '手填模型名' });
   const addHand = actBtn('add', '加上这个模型', () => {
     const m = hand.value.trim();
@@ -8354,12 +8375,12 @@ function renderProviderCard(p, inUse) {
   };
   return marked(h('section', { class: 'provcard' }, head, h('div', { class: 'sitebody' },
     field('名称', name), field('接口地址', base, p.preset ? '' : '以 https:// 开头，到 /v1 这一层（看这家的说明）。'),
-    field('API key', key, '只存在你手机的油猴存储里，网页读不到，也不会发给 AI。第一次连这个地址时，油猴会弹窗请你确认一次。'),
-    h('div', { class: 'fieldset' }, h('div', { class: 'row' }, h('span', { class: 'flabel grow', text: '模型（勾上的出现在「选择模型」里）' }), getBtn), list, why,
-      h('div', { class: 'row' }, h('span', { class: 'grow' }, hand), addHand)),
+    field('API key', key),
+    h('div', { class: 'fieldset' }, h('span', { class: 'flabel', text: '模型（勾上的出现在「选择模型」里）' }), list, tip,
+      h('div', { class: 'trail' }, hand, addHand)),
     p.err ? h('div', { class: 'note bad', text: p.err }) : null,
-    acts([['save', '保存', () => saveProvider(p)],
-      canDel ? ['delete', '删除', () => askDo('删除服务商「' + (normText(p.name) || '新服务商') + '」？', '', '删除', true).then((ok) => { if (ok) drop(); }), true] : null]))), p);
+    h('div', { class: 'acts' }, actBtn('save', '保存', () => saveProvider(p)), getBtn,
+      canDel ? actBtn('delete', '删除', () => askDo('删除服务商「' + (normText(p.name) || '新服务商') + '」？', '', '删除', true).then((ok) => { if (ok) drop(); }), true) : null))), p);
 }
 
 // ---- 设置 › AI: the skills, one card each (saved by its own 保存, as a site card is) ----------------
