@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.2
+// @version      0.35.3
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -5261,9 +5261,17 @@ function stepsParam(description) {
 // What the program says to the console AI: what it can do, what the console and the routes are, and
 // the rules you set. How to go about things is yours: your prompt (after this, followed where the two
 // differ) and the skills.
+// Which service and model the console AI runs on, by name only (never the key or the address).
+function modelForPrompt(settings) {
+  const p = (settings.providers || []).find((x) => x.id === settings.provider);
+  const model = settings.model || DEFAULT_SETTINGS.model;
+  return '你背后接的是' + (p && p.name ? '「' + p.name + '」的' : '') + '模型 ' + model + '（用户在设置里选的；被问到时照这个说）。';
+}
+
 function orchSystemPrompt(settings) {
   return [
     '你是 Consora，用户的浏览器代理：在用户自己的浏览器里、用用户已有的登录替用户做事。今天是 ' + todayForAi() + '。',
+    modelForPrompt(settings),
     '用户在控制台给你下指令。open_task(url, goal) 在用户浏览器里开一个标签，让执行 AI 去网站上做事，结束后把结果返回给你。look_page(url) 同样开一个标签，不点不输入，把这一页的元素和文字原样交给你（和执行 AI 看到的一样）。run_route 照一条已存的流程做。',
     '',
     '规则：',
@@ -6757,7 +6765,7 @@ const CONSOLE_CSS = `
   .panel-head { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: var(--s3) var(--gutter); }
   @media (max-width: 520px) {
     .sheet { padding: 0; align-items: flex-end; }
-    .panel { width: calc(100vw / var(--z)); height: calc(88vh / var(--z)); height: calc(88dvh / var(--z)); max-height: none; border-radius: var(--r-xl) var(--r-xl) 0 0;
+    .panel { width: calc(100vw / var(--z)); height: calc(88vh / var(--z)); height: min(calc(88dvh / var(--z)), calc((100dvh - var(--iris-top)) / var(--z) - var(--edge) - var(--h-bar) - var(--s2))); max-height: none; border-radius: var(--r-xl) var(--r-xl) 0 0;
       box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18); animation: side-in 0.2s ease-out; }
   }
   @media (max-width: 520px) and (prefers-reduced-motion: reduce) { .panel { animation: none; } }
@@ -6923,8 +6931,8 @@ const CONSOLE_CSS = `
   .side-layer { position: fixed; inset: 0; z-index: 2147483647; display: flex; justify-content: center; align-items: flex-end; }
   .side-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.4); }
   /* A sheet from the bottom: the whole width (no strip lost at the side), as high as what is in it, up
-     to 88% of the screen; the list in the middle scrolls. */
-  .side { position: relative; width: min(calc(100vw / var(--z)), 560px); max-height: calc(88vh / var(--z)); max-height: calc(88dvh / var(--z)); display: flex; flex-direction: column;
+     to 88% of the screen and never over the top bar (8 under it); the list in the middle scrolls. */
+  .side { position: relative; width: min(calc(100vw / var(--z)), 560px); max-height: calc(88vh / var(--z)); max-height: min(calc(88dvh / var(--z)), calc((100dvh - var(--iris-top)) / var(--z) - var(--edge) - var(--h-bar) - var(--s2))); display: flex; flex-direction: column;
     border-radius: var(--r-xl) var(--r-xl) 0 0; background: var(--bg); color: var(--fg); box-shadow: var(--lift-l); animation: side-in 0.2s ease-out; }
   @keyframes side-in { from { transform: translateY(100%); } to { transform: none; } }
   @media (prefers-reduced-motion: reduce) { .side { animation: none; } }
