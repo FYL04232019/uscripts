@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.4
+// @version      0.35.5
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -34,7 +34,7 @@
 'use strict';
 
 /* Consora — shared helpers */
-const VERSION = '0.35.4';
+const VERSION = '0.35.5';
 const PREFIX = 'consora_';
 const HOST_ID = 'consora-host';
 const BOARD_ID = 'consora-board'; // the board, on any page; its own element, so it never clashes with the console's
@@ -7887,8 +7887,8 @@ function openSettings(sub) {
     routeLines: h('input', { class: 'field', type: 'number', min: '10', max: '200', value: String(s.routeLines) }),
     startSec: h('input', { class: 'field', type: 'number', min: '10', max: '600', value: String(s.startSec) }),
     dailyCap: h('input', { class: 'field', type: 'number', min: '0', value: String(s.dailyCap) }),
-    notes: h('textarea', { class: 'field', rows: '4', placeholder: '比如：遇到要付费的就停下来问我' }),
-    agentNotes: h('textarea', { class: 'field', rows: '5', placeholder: '比如：不要猜网址' }),
+    notes: h('textarea', { class: 'field', rows: '4', placeholder: '要它遵守的规矩' }),
+    agentNotes: h('textarea', { class: 'field', rows: '5', placeholder: '要它遵守的规矩' }),
   };
   f.notes.value = s.notes || '';
   f.agentNotes.value = s.agentNotes || '';
@@ -8458,9 +8458,9 @@ function renderSkillCard(d) {
     } },
   h('div', { class: 'sitehead-top' }, h('div', { class: 'sitehead-title' }, title)),
   h('div', { class: 'sitehead-sub', text: normText(d.when) || '还没写什么时候用' }));
-  const name = h('input', { class: 'field', value: d.name, placeholder: '比如：签到：先看做没做过', maxlength: String(SKILL_LIMIT.name), autocomplete: 'off',
+  const name = h('input', { class: 'field', value: d.name, placeholder: 'skill 名称', maxlength: String(SKILL_LIMIT.name), autocomplete: 'off',
     'aria-label': 'skill 名称', oninput: (e) => { d.name = e.target.value; title.textContent = normText(d.name) || '新 skill'; } });
-  const when = h('textarea', { class: 'field', rows: '2', maxlength: String(SKILL_LIMIT.when), placeholder: '比如：在网页上签到、打卡时', 'aria-label': '什么时候用',
+  const when = h('textarea', { class: 'field', rows: '2', maxlength: String(SKILL_LIMIT.when), placeholder: '在什么情况下用', 'aria-label': '什么时候用',
     oninput: (e) => { d.when = e.target.value; } });
   when.value = d.when;
   const body = h('textarea', { class: 'field', rows: '10', maxlength: String(SKILL_LIMIT.body), placeholder: '怎么做，一条一条写', 'aria-label': '正文',
@@ -8841,7 +8841,7 @@ function groupPicker(d) {
   const st = UI.settings;
   const names = groupOptions(st.draft.filter((x) => x !== d).map(draftGroup).concat(d.groupNew ? [] : [d.group]));
   // The box for a new name is there only while 新分组… is picked.
-  const input = h('input', { class: 'field', value: d.groupInput, placeholder: '分组名，比如：网盘', maxlength: '20', autocomplete: 'off',
+  const input = h('input', { class: 'field', value: d.groupInput, placeholder: '分组名', maxlength: '20', autocomplete: 'off',
     'aria-label': '新分组名', oninput: (e) => { d.groupInput = e.target.value; } });
   const onPick = () => {
     d.groupNew = sel.value === 'new';
@@ -9411,11 +9411,11 @@ function waitEditor(w, after, sync) {
 function checkEditor(s, sync) {
   const rows = s.rules.map((r, k) => {
     const inputs = [];
-    if (r.kind === 'text' || r.kind === 'notext') inputs.push(edInput(r, 'text', { placeholder: '页面上原样的字，比如：签到已得', 'aria-label': '页面上的字', maxlength: '60' }, sync));
-    else if (BOX_CONDS.has(r.kind)) inputs.push(edSelect(r, 'match', MATCH_OPTS, '怎么对字', sync), edInput(r, 'label', { placeholder: '框旁边的字，比如：Wind代码', 'aria-label': '框旁边的字' }, sync));
-    else if (BTN_CONDS.has(r.kind)) inputs.push(edSelect(r, 'match', MATCH_OPTS, '怎么对字', sync), edInput(r, 'label', { placeholder: '按钮上的字，比如：签到', 'aria-label': '按钮上的字' }, sync));
+    if (r.kind === 'text' || r.kind === 'notext') inputs.push(edInput(r, 'text', { placeholder: '页面上原样的字', 'aria-label': '页面上的字', maxlength: '60' }, sync));
+    else if (BOX_CONDS.has(r.kind)) inputs.push(edSelect(r, 'match', MATCH_OPTS, '怎么对字', sync), edInput(r, 'label', { placeholder: '框旁边的字', 'aria-label': '框旁边的字' }, sync));
+    else if (BTN_CONDS.has(r.kind)) inputs.push(edSelect(r, 'match', MATCH_OPTS, '怎么对字', sync), edInput(r, 'label', { placeholder: '按钮上的字', 'aria-label': '按钮上的字' }, sync));
     else {
-      inputs.push(edInput(r, 'label', { placeholder: '哪个数（数前面的字），比如：余额', 'aria-label': '哪个数' }, sync),
+      inputs.push(edInput(r, 'label', { placeholder: '哪个数（数前面的字）', 'aria-label': '哪个数' }, sync),
         edInput(r, 'vs', { placeholder: '跟哪次读的比（记成的名字）', 'aria-label': '跟哪次读的比' }, sync));
     }
     return h('div', { class: 'rule' },
@@ -9442,23 +9442,23 @@ function rewardEditor(s, sync) {
   const rows = s.from.map((x, k) => {
     const inputs = [];
     if (x.kind === 'after') {
-      inputs.push(edInput(x, 'text', { placeholder: '哪段字后面，比如：签到已得', 'aria-label': '哪段字后面' }, sync),
+      inputs.push(edInput(x, 'text', { placeholder: '哪段字后面', 'aria-label': '哪段字后面' }, sync),
         edCheck(x, 'today', '只在今天的记录里找（不勾：整页找，不分日期）', renderRouteEditor));
-      if (x.today) inputs.push(edInput(x, 'rows', { placeholder: '只看写着这些字的记录，比如：签到（可不填）', 'aria-label': '只看哪些记录' }, sync));
+      if (x.today) inputs.push(edInput(x, 'rows', { placeholder: '只看写着这些字的记录（可不填）', 'aria-label': '只看哪些记录' }, sync));
     }
-    if (x.kind === 'before') inputs.push(edInput(x, 'text', { placeholder: '哪段字前面，比如：积分（数要紧挨着它）', 'aria-label': '哪段字前面' }, sync));
+    if (x.kind === 'before') inputs.push(edInput(x, 'text', { placeholder: '哪段字前面（数要紧挨着它）', 'aria-label': '哪段字前面' }, sync));
     if (x.kind === 'between') {
-      inputs.push(edInput(x, 'text', { placeholder: '数前面的字，比如：某某 领取了', 'aria-label': '数前面的字' }, sync),
-        edInput(x, 'end', { placeholder: '数后面的字，比如：铜板', 'aria-label': '数后面的字' }, sync));
+      inputs.push(edInput(x, 'text', { placeholder: '数前面的字', 'aria-label': '数前面的字' }, sync),
+        edInput(x, 'end', { placeholder: '数后面的字', 'aria-label': '数后面的字' }, sync));
     }
     if (x.kind === 'popup') inputs.push(edInput(x, 'text', { placeholder: '只取这段字后面的数（不填就是弹出的字原样）', 'aria-label': '弹出的提示里哪段字后面' }, sync));
     if (x.kind === 'column') {
-      inputs.push(edInput(x, 'label', { placeholder: '表头上的字，比如：数额', 'aria-label': '表头上的字' }, sync),
-        edInput(x, 'rows', { placeholder: '只算写着这些字的行，比如：签到、打卡（可不填）', 'aria-label': '只算哪些行' }, sync),
+      inputs.push(edInput(x, 'label', { placeholder: '表头上的字', 'aria-label': '表头上的字' }, sync),
+        edInput(x, 'rows', { placeholder: '只算写着这些字的行（可不填）', 'aria-label': '只算哪些行' }, sync),
         edCheck(x, 'all', '所有行都算（不勾：只算今天的行）', sync), edCheck(x, 'minus', '负数也算进去（不勾：负数的行不算）', sync));
     }
     if (x.kind === 'diff') {
-      inputs.push(edInput(x, 'label', { placeholder: '哪个数，比如：余额', 'aria-label': '哪个数' }, sync),
+      inputs.push(edInput(x, 'label', { placeholder: '哪个数', 'aria-label': '哪个数' }, sync),
         edInput(x, 'vs', { placeholder: '跟哪次读的比（记成的名字）', 'aria-label': '跟哪次读的比' }, sync));
     }
     return h('div', { class: 'rule' }, edSelect(x, 'kind', SRC_OPTS, '从哪读', renderRouteEditor), inputs,
@@ -9526,21 +9526,21 @@ function renderEditStep(s, i) {
     renderRouteEditor();
   });
   const kids = [field('做什么', kind)];
-  const where = () => text('path', '在哪页', '比如：/checkin/', '可以不填：哪页有就在哪页做。');
+  const where = () => text('path', '在哪页', '页面路径', '可以不填：哪页有就在哪页做。');
   const find = () => num('find', '找不到最多找几秒', '默认 ' + DEF.find + ' 秒。找不到就算这一步做不成。');
   const load = () => num('load', '新页面最多等几秒', '默认 ' + DEF.load + ' 秒。新页面没出来就算这一步做不成。');
   if (s.op === 'open') kids.push(text('url', '网址', 'https://'), load(), waitEditor(s.wait, '打开后', sync));
-  if (s.op === 'click') kids.push(text('label', '按钮或链接上的字', s.hint ? '图标按钮，线索：' + s.hint : '比如：签到'), where(), find(), waitEditor(s.wait, '点完', sync));
-  if (s.op === 'type') kids.push(text('label', '输入框上的字', s.hint ? '线索：' + s.hint : '比如：写下你的回复'),
+  if (s.op === 'click') kids.push(text('label', '按钮或链接上的字', s.hint ? '图标按钮，线索：' + s.hint : '页面上原样的字'), where(), find(), waitEditor(s.wait, '点完', sync));
+  if (s.op === 'type') kids.push(text('label', '输入框上的字', s.hint ? '线索：' + s.hint : '页面上原样的字'),
     field('要输入的字', h('textarea', { class: 'field', rows: '4', 'aria-label': '要输入的字', spellcheck: 'false', oninput: (e) => { s.text = e.target.value; sync(); } }, s.text), '一行一条。只写一条就直接输入；写了几条（最多 ' + TEXTS_MAX + ' 条），照下面的「怎么选」。'),
     field('怎么选', edSelect(s, 'pick', PICK_OPTS, '怎么选', sync), '写了几条时用。每次问你：跑到这一步停下，你在控制台点一条；随机：每次随便一条，不跟上次一样；轮流：按顺序一次一条，最后一条之后回到第一条，轮到哪条记在流程里，导出配置也带着。'),
     where(), find(), waitEditor(s.wait, '写完', sync));
-  if (s.op === 'tick') kids.push(text('label', '勾选框旁边的字', s.hint ? '线索：' + s.hint : '比如：Wind代码'), field('弄成', edSelect(s, 'want', [['on', '勾上'], ['off', '取消勾']], '弄成', sync), '先看它现在的样子：已经是这样就不点，不是才点一下。'), where(), find(), waitEditor(s.wait, '点完', sync));
-  if (s.op === 'ask') kids.push(text('question', '要你做什么', '比如：请输入验证码，然后点「签到」'), where());
+  if (s.op === 'tick') kids.push(text('label', '勾选框旁边的字', s.hint ? '线索：' + s.hint : '页面上原样的字'), field('弄成', edSelect(s, 'want', [['on', '勾上'], ['off', '取消勾']], '弄成', sync), '先看它现在的样子：已经是这样就不点，不是才点一下。'), where(), find(), waitEditor(s.wait, '点完', sync));
+  if (s.op === 'ask') kids.push(text('question', '要你做什么', '要做什么'), where());
   if (s.op === 'back') kids.push(load(), waitEditor(s.wait, '返回后', sync));
   if (s.op === 'read') {
-    kids.push(text('label', '数前面的字，或者表头', '比如：余额'), field('怎么读', edSelect(s, 'where', WHERE_OPTS, '怎么读', sync)),
-      text('as', '记成', '比如：打卡前', '后面的判断、取奖励用这个名字跟它比，也照这里的读法读。'),
+    kids.push(text('label', '数前面的字，或者表头', '页面上原样的字'), field('怎么读', edSelect(s, 'where', WHERE_OPTS, '怎么读', sync)),
+      text('as', '记成', '起个名字', '后面的判断、取奖励用这个名字跟它比，也照这里的读法读。'),
       num('settle', '停住几秒才读', '数要这么久没变才读，默认 ' + DEF.settle + ' 秒。'), num('max', '最多等几秒', '默认 ' + DEF.readMax + ' 秒。读不到算这一步做不成，照「做不成时」。'));
   }
   if (s.op === 'check') kids.push(checkEditor(s, sync));
@@ -9574,7 +9574,7 @@ function editorRoute() {
   if (other && other.id !== ed.routeId) return { why: '已经有叫「' + name + '」的流程了' };
   const raw = String(ed.startUrl || '').trim();
   const u = parseUrl(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw);
-  if (!raw || !u || !/^https?:$/.test(u.protocol)) return { why: '起始网址不对，比如：' + taskStartUrl(hit.site, hit.task) };
+  if (!raw || !u || !/^https?:$/.test(u.protocol)) return { why: '起始网址不对，格式：' + taskStartUrl(hit.site, hit.task) };
   if (siteKey(u.hostname) !== siteKey(hit.site.domain)) return { why: '起始网址要在这个站（' + hit.site.domain + '）上' };
   const startWait = waitOfDraft(ed.startWait);
   if (startWait === false) return { why: '写上打开起始网址后等几秒' };
