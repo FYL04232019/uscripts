@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.3
+// @version      0.35.4
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -34,7 +34,7 @@
 'use strict';
 
 /* Consora — shared helpers */
-const VERSION = '0.35.1';
+const VERSION = '0.35.4';
 const PREFIX = 'consora_';
 const HOST_ID = 'consora-host';
 const BOARD_ID = 'consora-board'; // the board, on any page; its own element, so it never clashes with the console's
@@ -614,11 +614,11 @@ function isVisible(el) {
 }
 
 // A human-verification gate: a Cloudflare / hCaptcha / reCAPTCHA / GeeTest widget, a dialog whose
-// own name says it is one (猪猪: role="dialog" aria-label="人机验证"; the widget itself sits in a
+// own name says it is one (role="dialog" aria-label="人机验证"; the widget itself sits in a
 // closed shadow root nobody can look into), or a whole-page check ("Just a moment..."). Returns what
-// it is, or ''. The agent never touches these. What a dialog says in its text does not count: 聚影's
+// it is, or ''. The agent never touches these. What a dialog says in its text does not count: one site's
 // notice about 邮箱验证码 being paused is a notice, not a check (0.7.1).
-// The widget's own frame can sit in a closed shadow root no page script sees (多看聚影): the box it
+// The widget's own frame can sit in a closed shadow root no page script sees: the box it
 // is put in (#turnstile, cf-turnstile) is looked for too.
 const CHALLENGE_SEL = 'iframe[src*="challenges.cloudflare.com"], iframe[id^="cf-chl-widget"], .cf-turnstile, #turnstile, [id^="cf-turnstile"], iframe[src*="hcaptcha.com"], '
   + 'iframe[src*="google.com/recaptcha"], iframe[src*="recaptcha.net"], .g-recaptcha, .geetest_holder, .geetest_panel, .geetest_box';
@@ -3040,7 +3040,7 @@ function checkSrc(x, n) {
     const text = strOf(x.text, 30);
     return text ? { src: { kind, text } } : { why: n + '没写在哪段字前面' };
   }
-  // between: the number with these words in front of it and those after it (「FYL 领取了」 104 「铜板」),
+  // between: the number with these words in front of it and those after it (「某某 领取了」 104 「铜板」),
   // so a line that says the same in front of another thing (「领取了 1 银元」) is passed over.
   if (kind === 'between') {
     const text = strOf(x.text, 30);
@@ -4327,7 +4327,7 @@ function getSites() { const v = Store.get('sites', null); return Array.isArray(v
 function saveSites(list) { Store.set('sites', list); }
 function stableId(prefix, text) { return prefix + hashText(text).replace('.', '_'); }
 
-// The registrable site a domain belongs to (www.jying.top -> jying.top), port ignored.
+// The registrable site a domain belongs to (www.example.com -> example.com), port ignored.
 function siteKey(domain) { return siteOf(String(domain || '').replace(/:\d+$/, '').toLowerCase()); }
 function siteForHost(sites, host) {
   const k = siteKey(host);
@@ -4348,7 +4348,7 @@ function routeGoal(route) {
   return normText(hit && hit.task.text) || normText(route.goal) || route.name;
 }
 
-// What was typed in 域名: "www.jying.top", "jying.top:8080", even a whole address. http:// is kept.
+// What was typed in 域名: "www.example.com", "example.com:8080", even a whole address. http:// is kept.
 function parseDomain(value) {
   const raw = String(value || '').trim();
   if (!raw) return null;
@@ -4392,7 +4392,7 @@ function normPath(value) {
 function siteRootUrl(site) { return (site.http ? 'http://' : 'https://') + site.domain + '/'; }
 function taskStartUrl(site, task) { return (site.http ? 'http://' : 'https://') + site.domain + normPath(task.path); }
 
-// The old free-text notes, one site per line ("聚影 https://www.jying.top/checkin/ 只做普通签到"):
+// The old free-text notes, one site per line ("某站 https://www.example.com/checkin/ 只做普通签到"):
 // the words before the address are the name, the address gives the domain and the start page, the
 // words after it are the task. Lines without an address become general notes.
 function sitesFromNotes(notes) {
@@ -4861,7 +4861,7 @@ function configPayload(sites) {
 }
 function configText(sites) { return JSON.stringify(configPayload(sites), null, 2); }
 
-// consora-configs-v0.11.0-20261104-1750.json; one site: consora-config-www.jying.top-v0.11.0-….json
+// consora-configs-v0.11.0-20261104-1750.json; one site: consora-config-www.example.com-v0.11.0-….json
 function configFileName(site) {
   const d = new Date();
   const stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
@@ -7853,7 +7853,7 @@ function saveSiteCard(d) {
   const fail = (text) => { d.err = text; renderSitesPane(); return false; };
   const label = normText(d.name) || normText(d.domainInput) || '新站点';
   const dom = parseDomain(d.domainInput);
-  if (!dom) return fail('「' + label + '」的域名不对，比如：www.jying.top');
+  if (!dom) return fail('「' + label + '」的域名不对，格式：example.com');
   const cur = getSites() || [];
   const other = cur.find((x) => x.id !== d.id && siteKey(x.domain) === siteKey(dom.domain));
   if (other) return fail('「' + other.name + '」和「' + label + '」是同一个站，留一个就行');
@@ -8767,9 +8767,9 @@ function renderSiteBlock(d, routes, grants) {
     h('span', { class: 'sitehead-sub', text: !last ? '还没运行过' : today() === dayOf(last.at) ? fmtWhen(last.at)
       : '最近 ' + (STATUS_TEXT[last.status] || last.status) + ' · ' + fmtWhen(last.at) })),
   h('div', { class: 'sitehead-sub', text: (normText(d.domainInput) || '还没填域名') + ' · ' + d.tasks.length + ' 个任务' + (nRoutes ? ' · ' + nRoutes + ' 条流程' : '') }));
-  const name = h('input', { class: 'field', value: d.name, placeholder: '比如：聚影', maxlength: '40', autocomplete: 'off',
+  const name = h('input', { class: 'field', value: d.name, placeholder: '站点名称', maxlength: '40', autocomplete: 'off',
     oninput: (e) => { d.name = e.target.value; title.textContent = normText(d.name) || normText(d.domainInput) || '新站点'; } });
-  const domain = h('input', { class: 'field', value: d.domainInput, placeholder: '比如：www.jying.top', inputmode: 'url', autocomplete: 'off',
+  const domain = h('input', { class: 'field', value: d.domainInput, placeholder: 'example.com', inputmode: 'url', autocomplete: 'off',
     spellcheck: 'false', oninput: (e) => { d.domainInput = e.target.value; } });
   const dom = parseDomain(d.domainInput);
   // 添加任务 (in the site's row): on a site with one task or none, among its tasks; on a site with
@@ -8910,7 +8910,7 @@ function taskActs(d, t, r) {
 // task with a card of its own has them at its card's end, after 保存).
 function renderTaskBlock(d, t, routes, withActs) {
   const r = routes.find((x) => x.taskId === t.id);
-  const text = h('input', { class: 'field', value: t.text, placeholder: '要做什么，比如：只做普通签到', maxlength: '200', autocomplete: 'off',
+  const text = h('input', { class: 'field', value: t.text, placeholder: '要做什么', maxlength: '200', autocomplete: 'off',
     oninput: (e) => { t.text = e.target.value; } });
   const path = h('input', { class: 'field', value: t.pathInput, placeholder: '/', autocomplete: 'off', spellcheck: 'false',
     oninput: (e) => { t.pathInput = e.target.value; } });
@@ -9448,7 +9448,7 @@ function rewardEditor(s, sync) {
     }
     if (x.kind === 'before') inputs.push(edInput(x, 'text', { placeholder: '哪段字前面，比如：积分（数要紧挨着它）', 'aria-label': '哪段字前面' }, sync));
     if (x.kind === 'between') {
-      inputs.push(edInput(x, 'text', { placeholder: '数前面的字，比如：FYL 领取了', 'aria-label': '数前面的字' }, sync),
+      inputs.push(edInput(x, 'text', { placeholder: '数前面的字，比如：某某 领取了', 'aria-label': '数前面的字' }, sync),
         edInput(x, 'end', { placeholder: '数后面的字，比如：铜板', 'aria-label': '数后面的字' }, sync));
     }
     if (x.kind === 'popup') inputs.push(edInput(x, 'text', { placeholder: '只取这段字后面的数（不填就是弹出的字原样）', 'aria-label': '弹出的提示里哪段字后面' }, sync));
