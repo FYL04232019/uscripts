@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.7
+// @version      0.35.8
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
-// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
+// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48cGF0aCBkPSJNMTYuNTAsNC4yMSBBOSw5IDAgMSAxIDMuMjksOS43MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMyIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
 // @description  A local-browser AI agent: chat with it in your console, and it acts in your own browser with your existing logins.
 // @description:zh-CN 本地浏览器 AI 代理：在你的控制台对话下指令，它用你浏览器里现成的登录替你操作网页。
 // @author       IF
@@ -34,7 +34,7 @@
 'use strict';
 
 /* Consora — shared helpers */
-const VERSION = '0.35.7';
+const VERSION = '0.35.8';
 const PREFIX = 'consora_';
 const HOST_ID = 'consora-host';
 const BOARD_ID = 'consora-board'; // the board, on any page; its own element, so it never clashes with the console's
@@ -7255,7 +7255,7 @@ function logo() {
     el('defs', {}, el('linearGradient', { id: 'logo-pink', x1: '0.2', y1: '0', x2: '0.8', y2: '1' }, stop('0', '#FF8FC8'), stop('0.55', '#EB5FAE'), stop('1', '#D6338A'))),
     el('rect', { width: '40', height: '40', fill: 'url(#logo-pink)' }),
     el('g', { transform: 'translate(20 20) scale(1.18) translate(-12 -12) translate(0.7 -0.7)' },
-      el('circle', { cx: '12', cy: '12', r: '9', fill: 'none', stroke: '#fff', 'stroke-width': '2.3', 'stroke-dasharray': '40 17', transform: 'rotate(-60 12 12)' }),
+      el('path', { d: 'M16.50,4.21 A9,9 0 1 1 3.29,9.72', fill: 'none', stroke: '#fff', 'stroke-width': '2.3' }), // an arc, not a dashed circle: where a circle's dashes start differs between a browser and Iris
       el('path', { d: 'M12,6.4 Q13.01,10.99 17.6,12 Q13.01,13.01 12,17.6 Q10.99,13.01 6.4,12 Q10.99,10.99 12,6.4Z', fill: '#fff' })));
 }
 // Nothing said yet: the icon and the name, in the middle; under them what is still to be set up, if anything.
