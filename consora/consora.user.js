@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.5
+// @version      0.35.6
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -34,7 +34,7 @@
 'use strict';
 
 /* Consora — shared helpers */
-const VERSION = '0.35.5';
+const VERSION = '0.35.6';
 const PREFIX = 'consora_';
 const HOST_ID = 'consora-host';
 const BOARD_ID = 'consora-board'; // the board, on any page; its own element, so it never clashes with the console's
@@ -622,6 +622,18 @@ function isVisible(el) {
 // is put in (#turnstile, cf-turnstile) is looked for too.
 const CHALLENGE_SEL = 'iframe[src*="challenges.cloudflare.com"], iframe[id^="cf-chl-widget"], .cf-turnstile, #turnstile, [id^="cf-turnstile"], iframe[src*="hcaptcha.com"], '
   + 'iframe[src*="google.com/recaptcha"], iframe[src*="recaptcha.net"], .g-recaptcha, .geetest_holder, .geetest_panel, .geetest_box';
+// A title that as a whole asks for the check (「请先完成一次人机验证」). The whole title, not a part of it:
+// an article or a notice about 人机验证 is not a check.
+const GATE_TITLE_RE = /^(请|請|您|你|需要?)*先?(完成|通过|通過|进行|進行)(一次|一下|以下|下方|下面的?)?(人机|人機|安全)(验证|驗證|检查|檢查)(后再?(继续)?(访问|浏览)?)?[。！!.…]*$/;
+const GATE_HEAD_RE = /(人机|人機|安全)(验证|驗證|检查|檢查)|verify (that )?you are (a )?human|human verification|security check/i;
+// Turnstile put in a box of the site's own name: its frame is out of reach (closed shadow root), only the
+// hidden field it adds for its answer can be seen. That alone may be a comment or login form, so it counts
+// only on a short page whose title or heading is about the check.
+function turnstilePage(doc) {
+  const box = [...doc.querySelectorAll('input[name="cf-turnstile-response"]')].some((el) => isVisible(el.parentElement));
+  if (!box || !doc.body || cleanText(doc.body.innerText).length > 400) return false;
+  return [doc.title, ...[...doc.querySelectorAll('h1, h2')].filter(isVisible).map((h) => h.innerText)].some((t) => GATE_HEAD_RE.test(cleanText(t)));
+}
 function dialogName(doc, el) {
   const by = String(el.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => id && doc.getElementById(id)).filter(Boolean);
   return clip(cleanText(el.getAttribute('aria-label') || el.getAttribute('title') || by.map((x) => x.innerText).join(' ')), 60);
@@ -629,6 +641,7 @@ function dialogName(doc, el) {
 function findChallenge(doc) {
   // A page whose title says it is a check (「人机验证」, Cloudflare's 「Just a moment...」) is one as a whole.
   if (/^(just a moment|attention required|请稍候|請稍候|人机验证|人機驗證|安全验证|安全驗證|安全检查|安全檢查)/i.test(cleanText(doc.title))
+      || GATE_TITLE_RE.test(cleanText(doc.title)) || turnstilePage(doc)
       || doc.querySelector('#challenge-form, #challenge-running, #cf-challenge-running')) return '整页安全检查';
   for (const el of doc.querySelectorAll(CHALLENGE_SEL)) if (isVisible(el)) return '人机验证';
   for (const el of doc.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')) {
