@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Consora
 // @namespace    consora
-// @version      0.35.6
+// @version      0.35.7
 // @updateURL    https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @downloadURL  https://raw.githubusercontent.com/FYL04232019/uscripts/main/consora/consora.user.js
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgNDAgNDAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAuMiIgeTE9IjAiIHgyPSIwLjgiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjhGQzgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNFQjVGQUUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNENjMzOEEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9InVybCgjZykiLz48ZyAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjAgMjApIHNjYWxlKDEuMTgpIHRyYW5zbGF0ZSgtMTIgLTEyKSI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC43IC0wLjcpIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi4zIiBzdHJva2UtZGFzaGFycmF5PSI0MCAxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTYwIDEyIDEyKSIvPjxwYXRoIGQ9Ik0xMiw2LjQgUTEzLjAxLDEwLjk5IDE3LjYsMTIgUTEzLjAxLDEzLjAxIDEyLDE3LjYgUTEwLjk5LDEzLjAxIDYuNCwxMiBRMTAuOTksMTAuOTkgMTIsNi40WiIgZmlsbD0iI2ZmZiIvPjwvZz48L2c+PC9zdmc+
@@ -34,7 +34,7 @@
 'use strict';
 
 /* Consora — shared helpers */
-const VERSION = '0.35.6';
+const VERSION = '0.35.7';
 const PREFIX = 'consora_';
 const HOST_ID = 'consora-host';
 const BOARD_ID = 'consora-board'; // the board, on any page; its own element, so it never clashes with the console's
@@ -6589,6 +6589,11 @@ const CONSOLE_CSS = `
   .msg.me .bubble { background: var(--me); color: var(--me-fg); font-weight: 500; }
   .note { color: var(--muted); font-size: 12px; text-align: center; white-space: pre-wrap; }
   .note.bad { color: var(--bad); }
+  /* An empty console: in the middle between the two bars, going up with the input box when the keyboard comes. */
+  .welcome { margin: auto 0; display: flex; flex-direction: column; align-items: center; }
+  .welcome .logo { flex: none; width: 72px; height: 72px; border-radius: 20px; display: block; }
+  .welcome .name { margin-top: var(--s4); font-size: 28px; line-height: 36px; font-weight: 500; }
+  .welcome .note { margin-top: var(--s2); font-size: 14px; }
   .card { background: var(--card); border: 0; border-radius: var(--r-card); padding: var(--s3); display: flex;
     flex-direction: column; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; box-shadow: var(--lift); }
   /* A task's card: its head a band in the site's colour (siteColor), the words on it white, the reward
@@ -7237,11 +7242,26 @@ function padList() {
   return true;
 }
 
+// Consora's own icon (the one in @icon), drawn here: no picture to load, so no page's rules can stop it.
+function logo() {
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    for (const kid of kids) n.appendChild(kid);
+    return n;
+  };
+  const stop = (offset, color) => el('stop', { offset, 'stop-color': color });
+  return el('svg', { viewBox: '0 0 40 40', class: 'logo', 'aria-hidden': 'true' },
+    el('defs', {}, el('linearGradient', { id: 'logo-pink', x1: '0.2', y1: '0', x2: '0.8', y2: '1' }, stop('0', '#FF8FC8'), stop('0.55', '#EB5FAE'), stop('1', '#D6338A'))),
+    el('rect', { width: '40', height: '40', fill: 'url(#logo-pink)' }),
+    el('g', { transform: 'translate(20 20) scale(1.18) translate(-12 -12) translate(0.7 -0.7)' },
+      el('circle', { cx: '12', cy: '12', r: '9', fill: 'none', stroke: '#fff', 'stroke-width': '2.3', 'stroke-dasharray': '40 17', transform: 'rotate(-60 12 12)' }),
+      el('path', { d: 'M12,6.4 Q13.01,10.99 17.6,12 Q13.01,13.01 12,17.6 Q10.99,13.01 6.4,12 Q10.99,10.99 12,6.4Z', fill: '#fff' })));
+}
+// Nothing said yet: the icon and the name, in the middle; under them what is still to be set up, if anything.
 function renderWelcome(s) {
-  const lines = ['在下面下指令，Consora 会在你的浏览器里开标签去做，用的是你现成的登录。'];
-  if (!s.apiKey) lines.push('先点右上角「设置」，填上 AI 的 API key。');
-  if (!(getSites() || []).length) lines.push('在「设置 → 站点」里添加常用站点：名称、域名和要做的任务。它只会打开那里的、或你在对话里提到的网址。');
-  return h('div', { class: 'note', text: lines.join('\n') });
+  const next = !s.apiKey ? '先在设置里填 API key' : !(getSites() || []).length ? '可以在设置里添加站点' : '';
+  return h('div', { class: 'welcome' }, logo(), h('div', { class: 'name', text: 'Consora' }), next ? h('div', { class: 'note', text: next }) : null);
 }
 
 // The time between messages, placed as WeChat places it: over the first message, and over one sent
